@@ -5,7 +5,8 @@ ShadowWatch is a self-hosted privacy auditing app. It combines account authentic
 ## What is real vs. demo data?
 
 - **Email breaches:** Email lookups use the XposedOrNot free community API. No API key is required. The free endpoint is limited to 25 checks/hour and 100/day per IP; rate limits and upstream failures are reported as errors, never as clean results.
-- **Username OSINT:** Performs best-effort public profile HTTP checks. Some platforms block automated checks or use soft-404 pages; results are indicative, not proof of identity or absence.
+- **Email existence:** Before a breach lookup, the backend verifies that the mailbox exists. It first probes the recipient's mail server directly over SMTP (free, no message sent). If outbound port 25 is blocked — common on Render, Vercel and most cloud hosts — it falls back to a hosted live-SMTP probe (MailTester Ninja free tier: 10 checks/day per IP). A confirmed-invalid address is rejected with HTTP 422 and the breach lookup never runs. If neither probe can decide, the scan proceeds but is marked inconclusive rather than clean.
+- **Username OSINT:** Checks public profiles through each platform's official API where one exists (GitHub, Hacker News, Dev.to, Medium, Keybase, GitLab, Twitter/X) and through public profile pages elsewhere. Reddit, Instagram and LinkedIn block automated checks from server networks; those rows are reported as unverifiable with a direct link so you can confirm manually.
 - **Domain audit:** Resolves public DNS TXT/MX records for SPF, DMARC, DKIM (common selectors), and MX; probes SMTP STARTTLS on up to two MX hosts. An unreachable MX host is reported as unverified, not automatically called insecure. DKIM absence across common selectors is not proof that no DKIM selector exists.
 - **Browser extension:** Reads enabled installed extension metadata and declared permissions locally. It does not inspect browsing history, page content, cookies, keystrokes, or live activity. It syncs only after the user supplies an access token.
 - **AI advice:** Gemini 3.8 Flash through Google's Interactions API is optional. Structured JSON output is validated against a strict Pydantic schema. Without a key or if generation/validation fails, deterministic recommendations are generated from stored scan evidence.
@@ -53,14 +54,16 @@ Edit `backend/.env`:
 GEMINI_API_KEY=your_google_gemini_api_key
 ```
 
-Breach lookups cannot tell whether a mailbox actually exists. By default the backend verifies deliverability with a free SMTP probe (no API key, no email sent). If your network blocks outbound port 25, you can use a paid provider instead:
+Breach lookups cannot tell whether a mailbox actually exists. By default (`EMAIL_VERIFICATION_PROVIDER=auto`) the backend probes the recipient's mail server directly with SMTP (no API key, no email sent). When outbound port 25 is blocked — as on Render, Vercel and most cloud hosts — it automatically falls back to a hosted live-SMTP probe. A mailbox the server explicitly rejects (for example a random `@gmail.com` address) is blocked before the breach lookup runs.
+
+The hosted fallback uses MailTester Ninja's free key (`EMAIL_VERIFICATION_MAILTESTER_KEY=free`), which allows 10 checks/day per IP, one every 30 seconds. Set `EMAIL_VERIFICATION_FALLBACK_ENABLED=false` to disable it. For higher volume, configure a paid provider instead:
 
 ```env
 EMAIL_VERIFICATION_PROVIDER=abstract   # abstract, hunter, or zerobounce
 EMAIL_VERIFICATION_API_KEY=your_provider_api_key
 ```
 
-When verification cannot complete (blocked port, catch-all server, timeout), the app still performs the breach lookup and marks email existence as unverified rather than guessing. Restart the backend after changing environment values. Never commit `.env` or share API keys.
+When verification cannot complete (blocked port, catch-all server, rate limit, timeout), the app still performs the breach lookup but marks the result as inconclusive rather than clean. Restart the backend after changing environment values. Never commit `.env` or share API keys.
 
 ## Chrome extension
 

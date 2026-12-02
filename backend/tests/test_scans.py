@@ -71,6 +71,30 @@ async def test_email_breach_clean_address(client: AsyncClient, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_email_breach_rejects_nonexistent_mailbox(client: AsyncClient, monkeypatch):
+    """A confirmed-invalid mailbox must be rejected before the breach lookup runs."""
+    token = await get_auth_token(client, "nonexistent.mailbox@shadowwatch.io")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    async def fake_invalid(email):
+        return EmailVerificationResult("invalid", "A live SMTP probe confirmed that this mailbox does not exist.")
+
+    async def must_not_lookup(email):
+        raise AssertionError("breach lookup must not run for an invalid mailbox")
+
+    monkeypatch.setattr("app.api.v1.scans.verify_email", fake_invalid)
+    monkeypatch.setattr("app.api.v1.scans.check_email_breaches", must_not_lookup)
+
+    res = await client.post(
+        "/api/v1/scans/email-breach",
+        headers=headers,
+        json={"email": "random212311@gmail.com"},
+    )
+    assert res.status_code == 422
+    assert "does not appear to exist" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
 async def test_scans_update_dashboard_metrics(client: AsyncClient, monkeypatch):
     token = await get_auth_token(client, "dashboard.tester@shadowwatch.io")
     headers = {"Authorization": f"Bearer {token}"}

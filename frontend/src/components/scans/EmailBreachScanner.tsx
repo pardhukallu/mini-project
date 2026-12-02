@@ -67,6 +67,8 @@ export const EmailBreachScanner: React.FC = () => {
     return html.replace(/<[^>]*>?/gm, '');
   };
 
+  const mailboxVerified = result?.email_verification === 'valid';
+
   return (
     <div className="space-y-6">
       {/* Search Bar Card */}
@@ -175,10 +177,15 @@ export const EmailBreachScanner: React.FC = () => {
                         <ShieldAlert className="w-3.5 h-3.5" />
                         <span>{`${result.breach_count} BREACHES DETECTED`}</span>
                       </span>
+                    ) : mailboxVerified ? (
+                      <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
+                        <ShieldCheck className="w-3.5 h-3.5" />
+                        <span>NOT FOUND IN BREACH DATA</span>
+                      </span>
                     ) : (
                       <span className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded text-xs font-mono font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/30">
                         <Info className="w-3.5 h-3.5" />
-                        <span>{result.source === 'xposedornot_api' ? 'NOT FOUND IN BREACH DATA' : 'NO VERIFIED LIVE RESULT'}</span>
+                        <span>MAILBOX NOT VERIFIED</span>
                       </span>
                     )}
                   </div>
@@ -189,7 +196,7 @@ export const EmailBreachScanner: React.FC = () => {
                     Score Deduction
                   </span>
                   <div className="text-sm font-bold font-mono text-rose-400">
-                    {result.score_impact > 0 ? `-${result.score_impact} pts` : '0 pts'}
+                    {result.score_impact > 0 ? `-${result.score_impact} pts` : mailboxVerified ? '0 pts' : '—'}
                   </div>
                 </div>
               </div>
@@ -277,13 +284,17 @@ export const EmailBreachScanner: React.FC = () => {
             <div className="bg-navy-850 border border-amber-500/20 rounded-lg p-10 text-center">
               <Info className="w-10 h-10 text-amber-300 mx-auto mb-3" />
               <h3 className="text-sm font-mono font-semibold text-slate-200">
-                {result.source === 'xposedornot_api' ? 'Not Found in Breach Data' : 'No Verified Live Result'}
+                {result.source !== 'xposedornot_api'
+                  ? 'No Verified Live Result'
+                  : mailboxVerified
+                    ? 'Not Found in Breach Data'
+                    : 'Mailbox Not Verified'}
               </h3>
               <p className="text-xs text-slate-400 max-w-md mx-auto mt-1">
                 {result.email_verification === 'valid'
-                  ? 'This address was not found in known breach records. The recipient mail server accepted the mailbox address.'
+                  ? 'This address was not found in known breach records. A live SMTP probe confirmed the mailbox exists.'
                   : result.email_verification === 'unknown'
-                    ? 'This address was not found in known breach records, but mailbox existence could not be confirmed.'
+                    ? 'No breach records were returned, but the mailbox itself could not be verified. Treat this as inconclusive, not as proof that the address is real or safe.'
                     : 'This address was not found in known breach records. Mailbox existence was not verified, so this does not confirm the address is valid.'}
               </p>
             </div>

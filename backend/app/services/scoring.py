@@ -18,8 +18,21 @@ def calculate_score(scans: Iterable[Scan]) -> dict:
             if data.get("source") != "xposedornot_api":
                 verification_warnings.append({"target": scan.target, "source": data.get("source", "unknown"), "message": "Email result is not a verified live XposedOrNot lookup."})
                 continue
-            metrics["verified_scans"] += 1
             count = int(data.get("breach_count", 0))
+            verification = data.get("email_verification") or {}
+            verification_status = verification.get("status") if isinstance(verification, dict) else None
+            if count:
+                # Breach records are evidence on their own; the address exists in
+                # real breach data even if the mailbox probe was inconclusive.
+                metrics["verified_scans"] += 1
+            elif verification_status == "valid":
+                metrics["verified_scans"] += 1
+            else:
+                verification_warnings.append({
+                    "target": scan.target,
+                    "source": data.get("source", "unknown"),
+                    "message": "No breach records were returned, but mailbox existence could not be verified. This clean result is inconclusive.",
+                })
             metrics["total_breaches"] += count
             penalty = min(30, count * 8)
             penalties["email_breaches"] += penalty

@@ -86,7 +86,7 @@ export default function UsernameScannerComponent() {
       <div>
         <h2 className="text-lg font-semibold text-slate-100">Username OSINT Scanner</h2>
         <p className="text-sm text-slate-400 mt-1">
-          Checks your username across {10} major platforms using public HTTP probes. No login required.
+          Checks your username across {result?.platforms_checked ?? 14} major platforms using public profile pages and official APIs. No login required.
         </p>
       </div>
 
@@ -121,8 +121,9 @@ export default function UsernameScannerComponent() {
       <div className="flex items-start gap-2 p-3 bg-slate-800/50 border border-slate-700/50 rounded-lg text-xs text-slate-400">
         <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-yellow-500" />
         <span>
-          Some platforms (LinkedIn, Instagram, Twitter/X) block automated checks and cannot be verified reliably.
-          Only HTTP 200/404 responses are treated as found/not found. Rate limits, bot blocks, timeouts and soft-404 platforms are marked unverified.
+          Most platforms are checked through their official public API or profile page. Reddit, Instagram and LinkedIn
+          block automated checks from server networks, so those rows are marked unverifiable — open the link to confirm
+          manually. Rate limits, bot blocks, timeouts and soft-404 pages are never reported as a definite result.
         </span>
       </div>
 

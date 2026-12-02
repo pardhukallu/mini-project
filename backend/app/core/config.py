@@ -32,11 +32,19 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: Optional[str] = None
 
     # Email-existence verification (breach data cannot confirm a mailbox exists).
-    # Default "smtp" probes the recipient's mail server directly: free, no key.
+    # "auto" (default) probes the recipient's mail server first, then falls back
+    # to a hosted live-SMTP probe when the local network blocks port 25.
     # Optional paid providers: "abstract", "hunter", "zerobounce".
-    EMAIL_VERIFICATION_PROVIDER: str = "smtp"
+    EMAIL_VERIFICATION_PROVIDER: str = "auto"
     EMAIL_VERIFICATION_API_KEY: Optional[str] = None
     EMAIL_VERIFICATION_TIMEOUT_SECONDS: float = 10.0
+    # Hosted fallback used by "auto" (and by "smtp" when a probe is inconclusive).
+    # MailTester Ninja accepts the key "free" for 10 checks/day per IP.
+    EMAIL_VERIFICATION_MAILTESTER_KEY: str = "free"
+    EMAIL_VERIFICATION_FALLBACK_ENABLED: bool = True
+    # A blocked port makes SMTP hang; keep the direct probe short so the hosted
+    # fallback still answers before the request times out.
+    EMAIL_VERIFICATION_SMTP_TIMEOUT_SECONDS: float = 5.0
 
     @field_validator("DATABASE_URL", mode="before")
     def assemble_db_url(cls, v: Optional[str]) -> str:

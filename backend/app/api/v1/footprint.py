@@ -41,7 +41,8 @@ async def username_scan(
     db: AsyncSession = Depends(get_db),
 ) -> UsernameCheckResponse:
     """
-    Check public username presence across major platforms using HTTP HEAD requests.
+    Check public username presence across major platforms using each
+    platform's public API where available, plus profile-page fallbacks.
     No third-party API key required.
     """
     results = await scan_username(body.username)

@@ -21,7 +21,13 @@ export const CoreSweepPanel: React.FC<{ onComplete: () => void }> = ({ onComplet
     const jobs: Array<Promise<Outcome>> = [];
     if (email.trim()) jobs.push(scanEmailBreachesApi(email.trim()).then((result) => ({
       name: 'Email breach lookup', ok: result.source === 'xposedornot_api',
-      detail: result.source === 'xposedornot_api' ? `${result.breach_count} breach record(s) returned by XposedOrNot` : 'No verified result returned',
+      detail: result.source === 'xposedornot_api'
+        ? result.breach_count > 0
+          ? `${result.breach_count} breach record(s) returned by XposedOrNot`
+          : result.email_verification === 'valid'
+            ? 'No breach records; mailbox existence confirmed'
+            : 'No breach records, but the mailbox could not be verified — treat this as inconclusive'
+        : 'No verified result returned',
     })).catch((error) => ({ name: 'Email breach lookup', ok: false, detail: error instanceof Error ? error.message : 'Request failed' })));
     if (username.trim()) jobs.push(scanUsernameApi(username.trim()).then((result) => ({
       name: 'Username OSINT', ok: true, detail: `${result.platforms_found} public profile(s) found · ${result.results.filter((item) => !item.verified).length} unverified`,

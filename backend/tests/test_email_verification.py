@@ -8,9 +8,26 @@ from app.services.email_verification import (
     _interpret_smtp_code,
     _map_abstract,
     _map_hunter,
+    _map_mailtester,
     _map_zerobounce,
+    _verify_mailtester,
     verify_email,
 )
+
+
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        ({"code": "ok", "message": "Accepted"}, "valid"),
+        ({"code": "ko", "message": "Rejected"}, "invalid"),
+        ({"code": "ko", "message": "No MX"}, "unknown"),
+        ({"code": "mb", "message": "Catch-All"}, "unknown"),
+        ({"code": "mb", "message": "No MX"}, "unknown"),
+        ({}, "unknown"),
+    ],
+)
+def test_mailtester_mapping(payload, expected):
+    assert _map_mailtester(payload).status == expected
 
 
 @pytest.mark.parametrize(
@@ -120,3 +137,76 @@ async def test_verify_email_defaults_to_smtp(monkeypatch):
 
     result = await verify_email("user@example.com")
     assert result.status == "valid"
+
+
+@pytest.mark.asyncio
+async def test_auto_falls_back_when_smtp_is_blocked(monkeypatch):
+    async def fake_smtp(email):
+        return EmailVerificationResult("unknown", "SMTP verification could not complete.")
+
+    async def fake_mailtester(email):
+        return EmailVerificationResult("invalid", "A live SMTP probe confirmed that this mailbox does not exist.")
+
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_FALLBACK_ENABLED", True)
+    monkeypatch.setattr("app.services.email_verification._verify_smtp", fake_smtp)
+    monkeypatch.setattr("app.services.email_verification._verify_mailtester", fake_mailtester)
+
+    result = await verify_email("missing@gmail.com")
+    assert result.status == "invalid"
+
+
+@pytest.mark.asyncio
+async def test_auto_skips_fallback_when_smtp_is_definitive(monkeypatch):
+    async def fake_smtp(email):
+        return EmailVerificationResult("valid", "The recipient server accepted this mailbox.")
+
+    async def fake_mailtester(email):
+        raise AssertionError("hosted fallback must not be called for a definitive SMTP answer")
+
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_PROVIDER", "auto")
+    monkeypatch.setattr("app.services.email_verification._verify_smtp", fake_smtp)
+    monkeypatch.setattr("app.services.email_verification._verify_mailtester", fake_mailtester)
+
+    result = await verify_email("user@example.com")
+    assert result.status == "valid"
+
+
+@pytest.mark.asyncio
+async def test_fallback_can_be_disabled(monkeypatch):
+    async def fake_smtp(email):
+        return EmailVerificationResult("unknown", "SMTP verification could not complete.")
+
+    async def fake_mailtester(email):
+        raise AssertionError("hosted fallback must not be called when disabled")
+
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_PROVIDER", "auto")
+    monkeypatch.setattr(settings, "EMAIL_VERIFICATION_FALLBACK_ENABLED", False)
+    monkeypatch.setattr("app.services.email_verification._verify_smtp", fake_smtp)
+    monkeypatch.setattr("app.services.email_verification._verify_mailtester", fake_mailtester)
+
+    result = await verify_email("user@example.com")
+    assert result.status == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_mailtester_http_errors_are_unknown(monkeypatch):
+    class FakeResponse:
+        status_code = 429
+
+    class FakeClient:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, *args, **kwargs):
+            return FakeResponse()
+
+    monkeypatch.setattr("app.services.email_verification.httpx.AsyncClient", lambda **kwargs: FakeClient())
+
+    result = await _verify_mailtester("user@example.com")
+    assert result.status == "unknown"
+    assert "rate limit" in result.reason
+
