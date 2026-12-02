@@ -30,7 +30,7 @@ export const CoreSweepPanel: React.FC<{ onComplete: () => void }> = ({ onComplet
         : 'No verified result returned',
     })).catch((error) => ({ name: 'Email breach lookup', ok: false, detail: error instanceof Error ? error.message : 'Request failed' })));
     if (username.trim()) jobs.push(scanUsernameApi(username.trim()).then((result) => ({
-      name: 'Username OSINT', ok: true, detail: `${result.platforms_found} public profile(s) found · ${result.results.filter((item) => !item.verified).length} unverified`,
+      name: 'Username OSINT', ok: true, detail: `${result.platforms_found} public profile(s) found · ${result.results.filter((item) => !item.verified).length} check(s) failed`,
     })).catch((error) => ({ name: 'Username OSINT', ok: false, detail: error instanceof Error ? error.message : 'Request failed' })));
     if (domain.trim()) jobs.push(auditDomainApi(domain.trim()).then((result) => ({
       name: 'Domain DNS audit', ok: true, detail: `${result.overall_risk.toUpperCase()} · ${result.checks.length} checks completed`,

@@ -6,7 +6,7 @@ Each platform is queried through the most reliable endpoint available:
 public APIs where they exist (Hacker News, Dev.to, Keybase, GitLab, Twitter/X),
 and profile pages with explicit 200/404 handling elsewhere. A result is only
 reported as found/not-found when the platform gave a definitive answer; bot
-protection, rate limits and soft-404 pages are reported as unverified instead
+protection, rate limits and soft-404 pages are reported as failed checks instead
 of being guessed.
 """
 from __future__ import annotations
@@ -74,27 +74,7 @@ async def _check_github(client: httpx.AsyncClient, username: str) -> PlatformPre
         return _result("GitHub", url, True, True, 200, "Public profile page returned HTTP 200 — confirm it belongs to you")
     if resp.status_code == 404:
         return _result("GitHub", url, False, True, 404, "No public profile page found (HTTP 404)")
-    return _unverified("GitHub", url, resp.status_code, f"GitHub returned HTTP {resp.status_code}; result unverified")
-
-
-async def _check_reddit(client: httpx.AsyncClient, username: str) -> PlatformPresence:
-    url = f"https://www.reddit.com/user/{username}"
-    resp = await client.get(f"{url}/about.json", headers={"Accept": "application/json"})
-    if resp.status_code == 200:
-        try:
-            payload = resp.json()
-        except ValueError:
-            payload = None
-        if isinstance(payload, dict) and payload.get("kind") == "t2":
-            return _result("Reddit", url, True, True, 200, "Reddit account confirmed via public JSON endpoint")
-        if isinstance(payload, dict) and payload.get("error") == 404:
-            return _result("Reddit", url, False, True, 200, "Reddit reports that this account does not exist")
-    if resp.status_code == 404:
-        return _result("Reddit", url, False, True, 404, "No public Reddit account found (HTTP 404)")
-    return _unverified(
-        "Reddit", url, resp.status_code,
-        "Reddit blocks automated checks from server networks — open the link to verify manually",
-    )
+    return _unverified("GitHub", url, resp.status_code, f"GitHub returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_twitter(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -117,40 +97,6 @@ async def _check_twitter(client: httpx.AsyncClient, username: str) -> PlatformPr
     )
 
 
-async def _check_instagram(client: httpx.AsyncClient, username: str) -> PlatformPresence:
-    url = f"https://www.instagram.com/{username}/"
-    resp = await client.get(
-        "https://www.instagram.com/api/v1/users/web_profile_info/",
-        params={"username": username},
-        headers={"x-ig-app-id": "936619743392459", "Accept": "*/*"},
-    )
-    if resp.status_code == 200:
-        try:
-            payload = resp.json()
-        except ValueError:
-            payload = None
-        user = payload.get("data", {}).get("user") if isinstance(payload, dict) else None
-        if isinstance(user, dict) and user.get("username"):
-            return _result("Instagram", url, True, True, 200, "Instagram profile confirmed via the public web API")
-    if resp.status_code == 404:
-        return _result("Instagram", url, False, True, 404, "No public Instagram profile found (HTTP 404)")
-    return _unverified(
-        "Instagram", url, resp.status_code,
-        "Instagram requires a login or blocks automated checks — open the link to verify manually",
-    )
-
-
-async def _check_linkedin(client: httpx.AsyncClient, username: str) -> PlatformPresence:
-    url = f"https://www.linkedin.com/in/{username}/"
-    resp = await client.get(url)
-    if resp.status_code == 404:
-        return _result("LinkedIn", url, False, True, 404, "No public LinkedIn profile found (HTTP 404)")
-    return _unverified(
-        "LinkedIn", url, resp.status_code,
-        "LinkedIn returns a bot challenge (HTTP 999) to automated checks — open the link to verify manually",
-    )
-
-
 async def _check_hackernews(client: httpx.AsyncClient, username: str) -> PlatformPresence:
     url = f"https://news.ycombinator.com/user?id={username}"
     resp = await client.get(f"https://hacker-news.firebaseio.com/v0/user/{username}.json")
@@ -163,7 +109,7 @@ async def _check_hackernews(client: httpx.AsyncClient, username: str) -> Platfor
             return _result("HackerNews", url, True, True, 200, "Hacker News account confirmed via the official Firebase API")
         if payload is None:
             return _result("HackerNews", url, False, True, 200, "The Hacker News API reports that this user does not exist")
-    return _unverified("HackerNews", url, resp.status_code, f"Hacker News API returned HTTP {resp.status_code}; result unverified")
+    return _unverified("HackerNews", url, resp.status_code, f"Hacker News API returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_devto(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -173,7 +119,7 @@ async def _check_devto(client: httpx.AsyncClient, username: str) -> PlatformPres
         return _result("Dev.to", url, True, True, 200, "Dev.to account confirmed via the official public API")
     if resp.status_code == 404:
         return _result("Dev.to", url, False, True, 404, "No public Dev.to account found (HTTP 404)")
-    return _unverified("Dev.to", url, resp.status_code, f"Dev.to API returned HTTP {resp.status_code}; result unverified")
+    return _unverified("Dev.to", url, resp.status_code, f"Dev.to API returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_medium(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -185,7 +131,7 @@ async def _check_medium(client: httpx.AsyncClient, username: str) -> PlatformPre
             return _result("Medium", url, True, True, 200, "Medium account confirmed via the public RSS feed")
     if resp.status_code == 404:
         return _result("Medium", url, False, True, 404, "No public Medium account found (HTTP 404)")
-    return _unverified("Medium", url, resp.status_code, f"Medium returned HTTP {resp.status_code}; result unverified")
+    return _unverified("Medium", url, resp.status_code, f"Medium returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_keybase(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -209,7 +155,7 @@ async def _check_keybase(client: httpx.AsyncClient, username: str) -> PlatformPr
                 else "Keybase reports that this username does not exist"
             )
             return _result("Keybase", url, False, True, 200, note)
-    return _unverified("Keybase", url, resp.status_code, f"Keybase API returned HTTP {resp.status_code}; result unverified")
+    return _unverified("Keybase", url, resp.status_code, f"Keybase API returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_gitlab(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -230,7 +176,7 @@ async def _check_gitlab(client: httpx.AsyncClient, username: str) -> PlatformPre
                 "GitLab account confirmed via the official public API" if present
                 else "No public GitLab account found",
             )
-    return _unverified("GitLab", url, resp.status_code, f"GitLab API returned HTTP {resp.status_code}; result unverified")
+    return _unverified("GitLab", url, resp.status_code, f"GitLab API returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_youtube(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -240,7 +186,7 @@ async def _check_youtube(client: httpx.AsyncClient, username: str) -> PlatformPr
         return _result("YouTube", url, True, True, 200, "YouTube channel page returned HTTP 200 — confirm it belongs to you")
     if resp.status_code == 404:
         return _result("YouTube", url, False, True, 404, "No public YouTube channel found (HTTP 404)")
-    return _unverified("YouTube", url, resp.status_code, f"YouTube returned HTTP {resp.status_code}; result unverified")
+    return _unverified("YouTube", url, resp.status_code, f"YouTube returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_telegram(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -254,7 +200,7 @@ async def _check_telegram(client: httpx.AsyncClient, username: str) -> PlatformP
             "Telegram public page confirmed via t.me" if present
             else "Telegram does not show a public account for this username",
         )
-    return _unverified("Telegram", url, resp.status_code, f"Telegram returned HTTP {resp.status_code}; result unverified")
+    return _unverified("Telegram", url, resp.status_code, f"Telegram returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_pinterest(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -270,7 +216,7 @@ async def _check_pinterest(client: httpx.AsyncClient, username: str) -> Platform
             return _result("Pinterest", url, True, True, 200, "Pinterest profile confirmed via the public profile page")
         if not title.strip() or "not found" in body.lower():
             return _result("Pinterest", url, False, True, 200, "No public Pinterest profile found")
-    return _unverified("Pinterest", url, resp.status_code, f"Pinterest returned HTTP {resp.status_code}; result unverified")
+    return _unverified("Pinterest", url, resp.status_code, f"Pinterest returned HTTP {resp.status_code}; check could not be completed")
 
 
 async def _check_twitch(client: httpx.AsyncClient, username: str) -> PlatformPresence:
@@ -285,16 +231,13 @@ async def _check_twitch(client: httpx.AsyncClient, username: str) -> PlatformPre
             return _result("Twitch", url, True, True, 200, "Twitch channel page confirmed via the public profile page")
         if lowered == "twitch" or not lowered:
             return _result("Twitch", url, False, True, 200, "No public Twitch channel found")
-    return _unverified("Twitch", url, resp.status_code, f"Twitch returned HTTP {resp.status_code}; result unverified")
+    return _unverified("Twitch", url, resp.status_code, f"Twitch returned HTTP {resp.status_code}; check could not be completed")
 
 
 # Platform display name and profile URL for every supported check.
 PLATFORM_CHECKS = [
     ("GitHub", _check_github),
-    ("Reddit", _check_reddit),
     ("Twitter / X", _check_twitter),
-    ("Instagram", _check_instagram),
-    ("LinkedIn", _check_linkedin),
     ("HackerNews", _check_hackernews),
     ("Dev.to", _check_devto),
     ("Medium", _check_medium),
@@ -308,10 +251,7 @@ PLATFORM_CHECKS = [
 
 _PLATFORM_URLS = {
     "GitHub": "https://github.com/{u}",
-    "Reddit": "https://www.reddit.com/user/{u}",
     "Twitter / X": "https://x.com/{u}",
-    "Instagram": "https://www.instagram.com/{u}/",
-    "LinkedIn": "https://www.linkedin.com/in/{u}/",
     "HackerNews": "https://news.ycombinator.com/user?id={u}",
     "Dev.to": "https://dev.to/{u}",
     "Medium": "https://medium.com/@{u}",
@@ -350,7 +290,7 @@ async def scan_username(username: str) -> list[PlatformPresence]:
                 name,
                 _PLATFORM_URLS.get(name, "").format(u=username),
                 None,
-                "Network error while checking this platform — unable to verify",
+                "Network error while checking this platform — check could not be completed",
             )
         )
     return results

@@ -31,7 +31,7 @@ function PlatformRow({ p }: { p: PlatformPresence }) {
           </span>
         ) : !p.verified ? (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-yellow-900/30 text-yellow-400 border border-yellow-700/40">
-            UNVERIFIABLE
+            CHECK FAILED
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-semibold bg-teal-900/30 text-teal-400 border border-teal-700/40">
@@ -86,7 +86,7 @@ export default function UsernameScannerComponent() {
       <div>
         <h2 className="text-lg font-semibold text-slate-100">Username OSINT Scanner</h2>
         <p className="text-sm text-slate-400 mt-1">
-          Checks your username across {result?.platforms_checked ?? 14} major platforms using public profile pages and official APIs. No login required.
+          Checks your username across {result?.platforms_checked ?? 11} major platforms using public profile pages and official APIs. No login required.
         </p>
       </div>
 
@@ -121,9 +121,8 @@ export default function UsernameScannerComponent() {
       <div className="flex items-start gap-2 p-3 bg-slate-800/50 border border-slate-700/50 rounded-lg text-xs text-slate-400">
         <AlertCircle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0 text-yellow-500" />
         <span>
-          Most platforms are checked through their official public API or profile page. Reddit, Instagram and LinkedIn
-          block automated checks from server networks, so those rows are marked unverifiable — open the link to confirm
-          manually. Rate limits, bot blocks, timeouts and soft-404 pages are never reported as a definite result.
+          Every platform is checked through its official public API or a reliable profile marker. If a platform blocks,
+          rate-limits, or times out a check, that row is marked CHECK FAILED — it is never reported as found or not found.
         </span>
       </div>
 
@@ -151,7 +150,7 @@ export default function UsernameScannerComponent() {
             <div className="w-px h-10 bg-slate-700" />
             <div>
               <div className={`text-sm font-semibold font-mono ${result.platforms_found > 0 ? "text-red-400" : "text-teal-400"}`}>
-                {result.platforms_found > 0 ? "FOOTPRINT DETECTED" : result.results.some(p => !p.verified) ? "PARTIALLY UNVERIFIED" : "MINIMAL FOOTPRINT"}
+                {result.platforms_found > 0 ? "FOOTPRINT DETECTED" : result.results.some(p => !p.verified) ? "SOME CHECKS FAILED" : "MINIMAL FOOTPRINT"}
               </div>
               <div className="text-xs text-slate-400 font-mono">for @{result.username}</div>
             </div>

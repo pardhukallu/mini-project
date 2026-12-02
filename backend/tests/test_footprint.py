@@ -8,6 +8,26 @@ from unittest.mock import patch, AsyncMock, MagicMock
 from httpx import AsyncClient
 
 from app.schemas.footprint import PlatformPresence, DnsRecordCheck
+from app.services.osint import PLATFORM_CHECKS
+
+
+def test_platform_list_excludes_bot_blocked_sites():
+    """Only platforms with a reliable, keyless check should be scanned."""
+    names = {name for name, _ in PLATFORM_CHECKS}
+    assert names == {
+        "GitHub",
+        "Twitter / X",
+        "HackerNews",
+        "Dev.to",
+        "Medium",
+        "Keybase",
+        "GitLab",
+        "YouTube",
+        "Telegram",
+        "Pinterest",
+        "Twitch",
+    }
+    assert names.isdisjoint({"Reddit", "Instagram", "LinkedIn"})
 
 
 # ---------------------------------------------------------------------------
@@ -45,7 +65,7 @@ async def test_username_scan_returns_results(client: AsyncClient):
             present=True, status_code=200, note="Profile page found"
         ),
         PlatformPresence(
-            platform="Reddit", url="https://www.reddit.com/user/testuser",
+            platform="Twitter / X", url="https://x.com/testuser",
             present=False, status_code=404, note="No profile found"
         ),
     ]
